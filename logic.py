@@ -7,7 +7,7 @@ def parse_amount(text, allow_zero=False):
     """Превратить строку '450,50' в целое число 45050 копеек."""
     text = text.strip().replace(',', '.')
     if not text:
-        raise ValueError('Введите сумму расхода.')
+        raise ValueError('Введите сумму расхода или лимит.')
     parts = text.split('.')
     if len(parts) > 2 or not parts[0].isascii() or not parts[0].isdigit():
         raise ValueError('Введите сумму числом, например 450 или 450,50.')

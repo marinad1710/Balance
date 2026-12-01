@@ -48,6 +48,7 @@ class BalanceTests(unittest.TestCase):
         for operation, args in [(db.delete_expense, (expense,)),
                                 (db.add_expense, (self.category, 100, self.today, '')),
                                 (db.update_expense, (expense, self.category, 100, self.today, '')),
+                                (db.save_budget, (self.category, self.today[:7], 100)),
                                 (db.delete_category, (self.category,))]:
             with self.assertRaises(ValueError):
                 operation(*args, self.path, user_id=self.other)
@@ -55,6 +56,20 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(db.get_expenses(db_path=self.path, user_id=self.user)[0][3], 100)
         db.delete_expense(expense, self.path, user_id=self.user)
         self.assertEqual(db.get_expenses(db_path=self.path, user_id=self.user), [])
+
+    def test_budget(self):
+        period = self.today[:7]
+        db.save_budget(self.category, period, 300000, self.path, user_id=self.user)
+        self.assertEqual(db.get_budgets(period, self.path, user_id=self.user)[0][2], 0)
+        db.add_expense(self.category, 320000, self.today, '', self.path, user_id=self.user)
+        self.assertEqual(db.get_budgets(period, self.path, user_id=self.user)[0][1:], (300000, 320000))
+        db.save_budget(self.category, period, 320000, self.path, user_id=self.user)
+        self.assertEqual(len(db.get_budgets(period, self.path, user_id=self.user)), 1)
+        self.assertEqual(db.get_budgets(period, self.path, user_id=self.user)[0][1:], (320000, 320000))
+        self.assertEqual(db.get_budgets('1900-01', self.path, user_id=self.user), [])
+        self.assertEqual(db.get_budgets(period, self.path, user_id=self.other), [])
+        with self.assertRaises(ValueError):
+            db.delete_category(self.category, self.path, user_id=self.user)
 
     def test_categories(self):
         db.save_category('Новая', db_path=self.path, user_id=self.user)
