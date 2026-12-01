@@ -164,7 +164,7 @@ def save_category(name, category_id=None, db_path=DB_PATH, *, user_id):
 
 
 def delete_category(category_id, db_path=DB_PATH, *, user_id):
-    """Внешние ключи запрещают удалять категории с расходами."""
+    """Внешние ключи запрещают удалять категории с расходами или лимитами."""
     with closing(connect(db_path)) as connection:
         try:
             cursor = connection.execute(
@@ -172,7 +172,38 @@ def delete_category(category_id, db_path=DB_PATH, *, user_id):
                 (category_id, user_id)
             )
         except sqlite3.IntegrityError:
-            raise ValueError('Категория используется в расходах. Удаление невозможно.') from None
+            raise ValueError('Категория используется в расходах или бюджетах. Удаление невозможно.') from None
         if cursor.rowcount != 1:
             raise ValueError('Категория не найдена.')
         connection.commit()
+
+
+def save_budget(category_id, period, limit, db_path=DB_PATH, *, user_id):
+    """Один лимит на категорию и месяц; повторное сохранение обновляет его."""
+    with closing(connect(db_path)) as connection:
+        category = connection.execute('SELECT id FROM categories WHERE id = ? AND user_id = ?',
+                                      (category_id, user_id)).fetchone()
+        if category is None:
+            raise ValueError('Категория недоступна.')
+        connection.execute(
+            """INSERT INTO budgets (category_id, year_month, limit_kopecks)
+               VALUES (?, ?, ?)
+               ON CONFLICT(category_id, year_month)
+               DO UPDATE SET limit_kopecks = excluded.limit_kopecks""",
+            (category_id, period, limit)
+        )
+        connection.commit()
+
+
+def get_budgets(period, db_path=DB_PATH, *, user_id):
+    # LEFT JOIN сохраняет лимит в списке, даже когда расходов ещё нет.
+    with closing(connect(db_path)) as connection:
+        return connection.execute(
+            """SELECT c.name, b.limit_kopecks, COALESCE(SUM(e.amount_kopecks), 0)
+               FROM budgets AS b JOIN categories AS c ON b.category_id = c.id
+               LEFT JOIN expenses AS e ON e.category_id = c.id
+                   AND substr(e.expense_date, 1, 7) = b.year_month
+               WHERE c.user_id = ? AND b.year_month = ?
+               GROUP BY b.id, c.name, b.limit_kopecks ORDER BY c.name""",
+            (user_id, period)
+        ).fetchall()

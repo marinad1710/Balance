@@ -8,6 +8,7 @@ from tkinter import messagebox, simpledialog, ttk
 import database
 from help_page import create_help_tab
 from auth import show_auth
+from budget_page import create_budget_tab
 from logic import format_money, parse_amount, parse_date
 
 
@@ -60,6 +61,7 @@ def show_main(root, db_path, user_id, login_name, logout):
     expenses_tab = ttk.Frame(tabs, padding=16)
     tabs.add(expenses_tab, text='Расходы')
 
+    refresh_budget = create_budget_tab(tabs, db_path, user_id)
 
     categories_tab = ttk.Frame(tabs, padding=16)
     tabs.add(categories_tab, text='Категории')
@@ -118,6 +120,7 @@ def show_main(root, db_path, user_id, login_name, logout):
             table.insert('', 'end', iid=str(expense_id), values=(shown_date, category, format_money(amount), comment))
             total += amount
         total_var.set('Итого по списку: ' + format_money(total))
+        refresh_budget()
 
     def clear_form():
         amount_var.set('')
@@ -145,6 +148,14 @@ def show_main(root, db_path, user_id, login_name, logout):
         refresh_table()
         clear_form()
         status_var.set('Расход успешно добавлен. Список и итог обновлены.')
+        # Предупреждаем о лимите месяца именно сохранённого расхода.
+        warn_budget(expense_date, category_id)
+
+    def warn_budget(expense_date, category_id):
+        for name, maximum, spent in database.get_budgets(expense_date[:7], db_path, user_id=user_id):
+            if category_ids.get(name) == category_id and spent >= maximum:
+                warning = 'Лимит достигнут' if spent == maximum else 'Лимит превышен на ' + format_money(spent - maximum)
+                messagebox.showwarning('Бюджет', name + ': ' + warning, parent=root)
 
     ttk.Button(form, text='Добавить расход', command=save_expense).grid(row=2, column=0, columnspan=2, sticky='w', padx=5, pady=(14, 0))
     ttk.Button(form, text='Очистить форму', command=clear_form).grid(row=2, column=2, columnspan=2, sticky='e', padx=5, pady=(14, 0))
@@ -192,6 +203,7 @@ def show_main(root, db_path, user_id, login_name, logout):
             dialog.destroy()
             refresh_table()
             status_var.set('Расход изменён. Итоги пересчитаны.')
+            warn_budget(expense_date, category_ids[edit_category.get()])
 
         ttk.Button(form_edit, text='Сохранить', command=save_changes).grid(row=4, column=0, pady=10)
         ttk.Button(form_edit, text='Отмена', command=dialog.destroy).grid(row=4, column=1, pady=10)
@@ -287,9 +299,14 @@ def show_main(root, db_path, user_id, login_name, logout):
     ttk.Button(category_form, text='Добавить категорию', command=add_category).pack(side='left')
     ttk.Button(category_buttons, text='Переименовать', command=rename_category).pack(side='left', padx=8)
     ttk.Button(category_buttons, text='Удалить', command=remove_category).pack(side='left')
-    ttk.Label(categories_tab, text='Категорию с расходами удалить нельзя.').pack(anchor='w', pady=12)
+    ttk.Label(categories_tab, text='Категорию с расходами или лимитами удалить нельзя.').pack(anchor='w', pady=12)
     refresh_categories()
 
+    def tab_changed(event):
+        if tabs.tab(tabs.select(), 'text') == 'Бюджет':
+            refresh_budget()
+
+    tabs.bind('<<NotebookTabChanged>>', tab_changed)
     category_filter.bind('<<ComboboxSelected>>', refresh_table)
     refresh_table()
     amount_entry.focus_set()

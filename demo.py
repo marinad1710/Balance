@@ -18,7 +18,8 @@ def prepare_demo(demo_path):
                                       ('Транспорт', 320000, 'Проездной'),
                                       ('Развлечения', 150000, 'Кино')]:
             database.add_expense(categories[name], amount, today, comment, demo_path, user_id=user_id)
-
+        for name, limit in [('Питание', 1200000), ('Транспорт', 300000), ('Развлечения', 500000)]:
+            database.save_budget(categories[name], today[:7], limit, demo_path, user_id=user_id)
 
 
 if __name__ == '__main__':
