@@ -207,3 +207,14 @@ def get_budgets(period, db_path=DB_PATH, *, user_id):
                GROUP BY b.id, c.name, b.limit_kopecks ORDER BY c.name""",
             (user_id, period)
         ).fetchall()
+
+
+def get_analytics(start, end, db_path=DB_PATH, *, user_id):
+    with closing(connect(db_path)) as connection:
+        return connection.execute(
+            """SELECT c.name, SUM(e.amount_kopecks) AS total
+               FROM expenses AS e JOIN categories AS c ON e.category_id = c.id
+               WHERE c.user_id = ? AND e.expense_date BETWEEN ? AND ?
+               GROUP BY c.id, c.name ORDER BY total DESC, c.name""",
+            (user_id, start, end)
+        ).fetchall()

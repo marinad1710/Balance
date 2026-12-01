@@ -57,7 +57,7 @@ class BalanceTests(unittest.TestCase):
         db.delete_expense(expense, self.path, user_id=self.user)
         self.assertEqual(db.get_expenses(db_path=self.path, user_id=self.user), [])
 
-    def test_budget(self):
+    def test_budget_and_analytics(self):
         period = self.today[:7]
         db.save_budget(self.category, period, 300000, self.path, user_id=self.user)
         self.assertEqual(db.get_budgets(period, self.path, user_id=self.user)[0][2], 0)
@@ -68,6 +68,9 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(db.get_budgets(period, self.path, user_id=self.user)[0][1:], (320000, 320000))
         self.assertEqual(db.get_budgets('1900-01', self.path, user_id=self.user), [])
         self.assertEqual(db.get_budgets(period, self.path, user_id=self.other), [])
+        self.assertEqual(db.get_analytics(self.today, self.today, self.path, user_id=self.user)[0][1], 320000)
+        self.assertEqual(db.get_analytics('1900-01-01', '1900-01-31', self.path, user_id=self.user), [])
+        self.assertEqual(db.get_analytics(self.today, self.today, self.path, user_id=self.other), [])
         with self.assertRaises(ValueError):
             db.delete_category(self.category, self.path, user_id=self.user)
 
