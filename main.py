@@ -9,6 +9,7 @@ import database
 from help_page import create_help_tab
 from auth import show_auth
 from budget_page import create_budget_tab
+from analytics_page import create_analytics_tab
 from logic import format_money, parse_amount, parse_date
 
 
@@ -62,6 +63,7 @@ def show_main(root, db_path, user_id, login_name, logout):
     tabs.add(expenses_tab, text='Расходы')
 
     refresh_budget = create_budget_tab(tabs, db_path, user_id)
+    refresh_analytics = create_analytics_tab(tabs, db_path, user_id)
 
     categories_tab = ttk.Frame(tabs, padding=16)
     tabs.add(categories_tab, text='Категории')
@@ -121,6 +123,7 @@ def show_main(root, db_path, user_id, login_name, logout):
             total += amount
         total_var.set('Итого по списку: ' + format_money(total))
         refresh_budget()
+        refresh_analytics()
 
     def clear_form():
         amount_var.set('')
@@ -305,6 +308,8 @@ def show_main(root, db_path, user_id, login_name, logout):
     def tab_changed(event):
         if tabs.tab(tabs.select(), 'text') == 'Бюджет':
             refresh_budget()
+        elif tabs.tab(tabs.select(), 'text') == 'Аналитика':
+            refresh_analytics()
 
     tabs.bind('<<NotebookTabChanged>>', tab_changed)
     category_filter.bind('<<ComboboxSelected>>', refresh_table)
