@@ -194,6 +194,18 @@ def save_budget(category_id, period, limit, db_path=DB_PATH, *, user_id):
         connection.commit()
 
 
+def delete_budget(category_id, period, db_path=DB_PATH, *, user_id):
+    with closing(connect(db_path)) as connection:
+        cursor = connection.execute(
+            """DELETE FROM budgets WHERE category_id = ? AND year_month = ?
+               AND category_id IN (SELECT id FROM categories WHERE user_id = ?)""",
+            (category_id, period, user_id)
+        )
+        if cursor.rowcount != 1:
+            raise ValueError('Лимит не найден.')
+        connection.commit()
+
+
 def get_budgets(period, db_path=DB_PATH, *, user_id):
     # LEFT JOIN сохраняет лимит в списке, даже когда расходов ещё нет.
     with closing(connect(db_path)) as connection:
