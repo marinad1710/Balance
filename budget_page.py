@@ -39,6 +39,9 @@ def create_budget_tab(tabs, db_path, user_id):
     table.configure(yscrollcommand=table_scroll.set)
     table_scroll.pack(side='right', fill='y')
     table.pack(side='left', fill='x', expand=True)
+    displayed_period = None
+    actions = ttk.Frame(tab)
+    actions.pack(fill='x', pady=(6, 0))
     status = tk.StringVar()
     ttk.Label(tab, textvariable=status, wraplength=850).pack(anchor='w', pady=4)
     # Прокручиваемые индикаторы: число категорий не ограничено высотой окна.
@@ -56,6 +59,8 @@ def create_budget_tab(tabs, db_path, user_id):
         return f'{int(year.get()):04d}-{MONTHS.index(month.get()) + 1:02d}'
 
     def refresh():
+        nonlocal displayed_period
+        displayed_period = None
         category_ids.clear()
         for category_id, name in database.get_categories(db_path, user_id=user_id):
             category_ids[name] = category_id
@@ -66,7 +71,9 @@ def create_budget_tab(tabs, db_path, user_id):
             table.delete(item)
         canvas.delete('all')
         try:
-            rows = database.get_budgets(period(), db_path, user_id=user_id)
+            selected_period = period()
+            rows = database.get_budgets(selected_period, db_path, user_id=user_id)
+            displayed_period = selected_period
         except ValueError as error:
             status.set(str(error))
             return
@@ -98,6 +105,35 @@ def create_budget_tab(tabs, db_path, user_id):
             status.set('Лимит сохранён. Остаток пересчитан.')
         except (ValueError, sqlite3.Error) as error:
             messagebox.showerror('Бюджет', str(error), parent=tab)
+
+    def delete():
+        try:
+            if period() != displayed_period:
+                raise ValueError('Сначала нажмите «Показать».')
+            selection = table.selection()
+            if not selection:
+                raise ValueError('Выберите лимит в таблице.')
+
+            name = table.item(selection[0], 'values')[0]
+            category_id = category_ids[name]
+
+            if not messagebox.askyesno(
+                'Удаление лимита',
+                f'Удалить лимит категории «{name}»?',
+                parent=tab
+            ):
+                return
+
+            database.delete_budget(
+                category_id, displayed_period,
+                db_path, user_id=user_id
+            )
+            refresh()
+            status.set('Лимит удалён. Расходы сохранены.')
+        except (ValueError, sqlite3.Error) as error:
+            messagebox.showerror('Бюджет', str(error), parent=tab)
+
+    ttk.Button(actions, text='Удалить лимит', command=delete).pack(side='left')
 
     ttk.Button(form, text='Сохранить', command=save).grid(row=1, column=4, padx=4)
     ttk.Button(form, text='Показать', command=refresh).grid(row=1, column=5, padx=4)
