@@ -10,7 +10,7 @@ from help_page import create_help_tab
 from auth import show_auth
 from budget_page import create_budget_tab
 from analytics_page import create_analytics_tab
-from logic import format_money, parse_amount, parse_date
+from logic import format_money, parse_amount, parse_date, calculate_budget
 
 
 def build_app(db_path=database.DB_PATH):
@@ -156,8 +156,8 @@ def show_main(root, db_path, user_id, login_name, logout):
 
     def warn_budget(expense_date, category_id):
         for name, maximum, spent in database.get_budgets(expense_date[:7], db_path, user_id=user_id):
-            if category_ids.get(name) == category_id and spent >= maximum:
-                warning = 'Лимит достигнут' if spent == maximum else 'Лимит превышен на ' + format_money(spent - maximum)
+            _, _, reached, warning = calculate_budget(maximum, spent)
+            if category_ids.get(name) == category_id and reached:
                 messagebox.showwarning('Бюджет', name + ': ' + warning, parent=root)
 
     ttk.Button(form, text='Добавить расход', command=save_expense).grid(row=2, column=0, columnspan=2, sticky='w', padx=5, pady=(14, 0))
