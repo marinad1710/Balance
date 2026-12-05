@@ -1,5 +1,3 @@
-"""SQL-запросы проекта. Здесь нет кода, который рисует окно."""
-
 import sqlite3
 import hashlib
 import secrets
@@ -19,7 +17,6 @@ def connect(db_path=DB_PATH):
 
 
 def init_database(db_path=DB_PATH):
-    """Создать таблицы, если их ещё нет."""
     with closing(connect(db_path)) as connection:
         connection.executescript(SCHEMA_PATH.read_text(encoding='utf-8'))
         connection.commit()
@@ -34,6 +31,8 @@ def register(login, password, repeated, db_path=DB_PATH):
     login = login.strip()
     if not login or not password or not repeated:
         raise ValueError('Заполните все поля.')
+    if len(password) < 5:
+        raise ValueError('Пароль должен содержать минимум 5 символов.')
     if password != repeated:
         raise ValueError('Пароли не совпадают.')
     salt = secrets.token_bytes(16)
