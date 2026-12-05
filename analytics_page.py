@@ -4,7 +4,7 @@ import tkinter as tk
 from datetime import date
 from tkinter import ttk, messagebox
 import database
-from logic import parse_date, format_money
+from logic import parse_date, format_money, calculate_analytics
 
 COLORS = ['#6889ad', '#a2b7ce', '#ccd8e5', '#779c92', '#c4aa85', '#a58cab']
 
@@ -49,7 +49,7 @@ def create_analytics_tab(tabs, db_path, user_id):
                 messagebox.showerror('Период', str(error), parent=tab)
             return
         rows = database.get_analytics(first, last, db_path, user_id=user_id)
-        total = sum(amount for name, amount in rows)
+        total, shares, top = calculate_analytics(rows)
         total_text.set('Всего за период: ' + format_money(total))
         canvas.delete('all')
         for item in table.get_children():
@@ -58,9 +58,8 @@ def create_analytics_tab(tabs, db_path, user_id):
             top_text.set('Нет расходов за выбранный период')
             return
         angle = 90
-        for i, (name, amount) in enumerate(rows):
-            share = amount / total * 100
-            extent = amount / total * 360
+        for i, (name, amount, share) in enumerate(shares):
+            extent = share * 3.6
             color = COLORS[i % len(COLORS)]
             if extent >= 360:
                 canvas.create_oval(20, 20, 280, 280, fill=color, outline='')
@@ -71,7 +70,7 @@ def create_analytics_tab(tabs, db_path, user_id):
             table.tag_configure(tag, background=color)
             table.insert('', 'end', values=(name, format_money(amount), f'{share:.1f} %'.replace('.', ',')), tags=(tag,))
         canvas.create_oval(94, 94, 206, 206, fill='white', outline='white')
-        top_text.set('Больше всего потрачено: ' + rows[0][0] + ' — ' + format_money(rows[0][1]))
+        top_text.set('Больше всего потрачено: ' + top[0] + ' — ' + format_money(top[1]))
 
     ttk.Button(form, text='Показать', command=lambda: refresh(True)).grid(row=1, column=2, padx=8)
     refresh()
