@@ -1,6 +1,7 @@
 """Автоматические проверки на временной базе: python -m unittest -v."""
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from datetime import date
 import database as db
@@ -25,7 +26,7 @@ class BalanceTests(unittest.TestCase):
                 db.register(login, password, repeated, self.path)
         with self.assertRaises(ValueError):
             db.authenticate('test', 'wrong', self.path)
-        with db.connect(self.path) as connection:
+        with closing(db.connect(self.path)) as connection:
             hashes = connection.execute('SELECT password_hash FROM users').fetchall()
         self.assertNotEqual(hashes[0], hashes[1])
 
