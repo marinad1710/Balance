@@ -4,7 +4,7 @@ import tkinter as tk
 from datetime import date
 from tkinter import ttk, messagebox
 import database
-from logic import parse_amount, format_money
+from logic import parse_amount, format_money, calculate_budget
 
 MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
           'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
@@ -77,20 +77,15 @@ def create_budget_tab(tabs, db_path, user_id):
         except ValueError as error:
             status.set(str(error))
             return
+
         for i, (name, maximum, spent) in enumerate(rows):
-            table.insert('', 'end', values=(name, format_money(maximum), format_money(spent), format_money(maximum - spent)))
-            percent = min(100, spent / maximum * 100) if maximum else 100
-            color = '#b85f59' if spent >= maximum else '#7393b5'
+            remaining, percent, reached, warning = calculate_budget(maximum, spent)
+            table.insert('', 'end', values=(name, format_money(maximum), format_money(spent), format_money(remaining)))
+            color = '#b85f59' if reached else '#7393b5'
             y = 12 + i * 58
             canvas.create_text(8, y, text=name, anchor='nw')
             canvas.create_rectangle(200, y, 600, y + 16, fill='#e1e5eb', outline='')
             canvas.create_rectangle(200, y, 200 + 4 * percent, y + 16, fill=color, outline='')
-            if spent > maximum:
-                warning = 'Лимит превышен на ' + format_money(spent - maximum)
-            elif spent == maximum:
-                warning = 'Лимит достигнут'
-            else:
-                warning = 'Осталось ' + format_money(maximum - spent)
             canvas.create_text(200, y + 20, text=warning, anchor='nw', fill=color)
         canvas.configure(scrollregion=(0, 0, 640, max(180, 58 * len(rows))))
         status.set('Лимиты за ' + period() if rows else 'На выбранный месяц лимиты не установлены.')
