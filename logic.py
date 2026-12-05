@@ -47,3 +47,32 @@ def format_money(amount):
     rubles, pennies = divmod(abs(amount), 100)
     rubles_text = f'{rubles:,}'.replace(',', ' ')
     return f'{sign}{rubles_text},{pennies:02d} ₽'
+
+
+def calculate_budget(maximum, spent):
+    remaining = maximum - spent
+    percent = min(100, spent / maximum * 100) if maximum else 100
+    reached = remaining <= 0
+
+    if remaining < 0:
+        warning = 'Лимит превышен на ' + format_money(-remaining)
+    elif remaining == 0:
+        warning = 'Лимит достигнут'
+    else:
+        warning = 'Осталось ' + format_money(remaining)
+
+    return remaining, percent, reached, warning
+
+
+def calculate_analytics(rows):
+    total = sum(amount for name, amount in rows)
+
+    if total == 0:
+        return 0, [], None
+
+    shares = [(name, amount, amount / total * 100)
+              for name, amount in rows]
+    top = max(rows, key=lambda row: row[1])
+
+    return total, shares, top
+
