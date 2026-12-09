@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from datetime import date
 import database as db
-from logic import parse_amount, parse_date, format_money
+from logic import parse_amount, parse_date, format_money, calculate_budget, calculate_analytics
 
 
 class BalanceTests(unittest.TestCase):
@@ -82,6 +82,46 @@ class BalanceTests(unittest.TestCase):
             db.save_category('новая', db_path=self.path, user_id=self.user)
         db.save_category('Другое имя', category, self.path, user_id=self.user)
         db.delete_category(category, self.path, user_id=self.user)
+
+
+    def test_calculate_budget(self):
+        remaining, percent, reached, warning = calculate_budget(300000, 100000)
+        self.assertEqual(remaining, 200000)
+        self.assertAlmostEqual(percent, 100 / 3)
+        self.assertFalse(reached)
+        self.assertEqual(warning, 'Осталось 2 000,00 ₽')
+
+        self.assertEqual(
+            calculate_budget(300000, 300000),
+            (0, 100, True, 'Лимит достигнут')
+        )
+        self.assertEqual(
+            calculate_budget(300000, 320000),
+            (-20000, 100, True, 'Лимит превышен на 200,00 ₽')
+        )
+
+    def test_calculate_analytics(self):
+        rows = [('Питание', 60000), ('Транспорт', 40000)]
+        total, shares, top = calculate_analytics(rows)
+        self.assertEqual(total, 100000)
+        self.assertEqual(shares, [
+            ('Питание', 60000, 60.0),
+            ('Транспорт', 40000, 40.0)
+        ])
+        self.assertEqual(top, ('Питание', 60000))
+        self.assertEqual(calculate_analytics([]), (0, [], None))
+
+    def test_delete_budget(self):
+        period = self.today[:7]
+        db.save_budget(self.category, period, 300000, self.path, user_id=self.user)
+        db.add_expense(self.category, 100000, self.today, '', self.path, user_id=self.user)
+
+        with self.assertRaises(ValueError):
+            db.delete_budget(self.category, period, self.path, user_id=self.other)
+
+        db.delete_budget(self.category, period, self.path, user_id=self.user)
+        self.assertEqual(db.get_budgets(period, self.path, user_id=self.user), [])
+        self.assertEqual(db.get_expenses(db_path=self.path, user_id=self.user)[0][3], 100000)
 
 
 if __name__ == '__main__':
